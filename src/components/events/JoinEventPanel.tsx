@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle, Clock, Loader2, Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { EventParticipant, NeoEvent } from "@/lib/events/types";
+import type { EventParticipant, NeoEvent, TransformationGoal } from "@/lib/events/types";
+import GoalFields from "./GoalFields";
 import { eventPhase, formatMoney, priceFor } from "@/lib/events/utils";
 
 type Mode = "signup" | "login";
@@ -21,6 +22,14 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
   const [mode, setMode] = useState<Mode>("signup");
   const [form, setForm] = useState({ fullName: "", email: "", whatsapp: "", password: "" });
   const [reference, setReference] = useState("");
+  const [goal, setGoal] = useState<TransformationGoal | "">("");
+  const [startWeight, setStartWeight] = useState("");
+
+  const goalFields = event.transformation_enabled && (
+    <div className="mt-5 pt-5 border-t border-white/6">
+      <GoalFields goal={goal} weight={startWeight} onGoal={setGoal} onWeight={setStartWeight} />
+    </div>
+  );
 
   const phase = eventPhase(event);
 
@@ -55,15 +64,34 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
   async function join() {
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/events/${event.slug}/join`, { method: "POST" });
+    const res = await fetch(`/api/events/${event.slug}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(event.transformation_enabled ? { goal, startWeight } : {}),
+    });
     const json = await res.json();
     setBusy(false);
     if (!json.success) return setError(json.error || "Could not join.");
     setParticipant(json.participant);
   }
 
+  function goalMissing() {
+    if (event.transformation_enabled && !goal) {
+      setError("Please choose your goal.");
+      return true;
+    }
+    return false;
+  }
+
+  async function joinSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (goalMissing()) return;
+    await join();
+  }
+
   async function authThenJoin(e: React.FormEvent) {
     e.preventDefault();
+    if (goalMissing()) return;
     setBusy(true);
     setError("");
 
@@ -176,7 +204,7 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
   const myPrice = priceFor(event, isClient);
   if (userId) {
     return shell(
-      <div>
+      <form onSubmit={joinSubmit}>
         <p className="section-label mb-2">{isClient ? "Client price" : "Your price"}</p>
         <p className="text-4xl font-black">{formatMoney(myPrice, event.currency)}</p>
         {isClient && priceFor(event, false) > myPrice && (
@@ -184,11 +212,12 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
             <span className="line-through">{formatMoney(priceFor(event, false), event.currency)}</span> · client perk applied
           </p>
         )}
-        <button onClick={join} disabled={busy} className="btn-gold w-full mt-5 text-sm">
+        {goalFields}
+        <button disabled={busy} className="btn-gold w-full mt-5 text-sm">
           {busy ? "Joining…" : myPrice === 0 ? "Join Free" : "Reserve My Spot"}
         </button>
         {errorLine}
-      </div>,
+      </form>,
     );
   }
 
@@ -218,6 +247,7 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
         <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="field-premium text-sm" />
         <input required type="password" minLength={mode === "signup" ? 8 : undefined} placeholder={mode === "signup" ? "Create password (8+ characters)" : "Password"} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="field-premium text-sm" />
       </div>
+      {goalFields}
       <button disabled={busy} className="btn-gold w-full mt-5 text-sm">
         {busy ? "Please wait…" : `Continue — ${formatMoney(priceFor(event, false), event.currency)}`}
       </button>

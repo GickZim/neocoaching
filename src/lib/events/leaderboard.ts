@@ -6,10 +6,23 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeStats, emptyDay, rankEntries, type DayActivity } from "./scoring";
-import type { BadgeCode, DisplayMode, NeoEvent, ParticipantStats } from "./types";
+import { computeTransformation, type WeighIn } from "./transformation";
+import type {
+  BadgeCode,
+  DisplayMode,
+  NeoEvent,
+  ParticipantStats,
+  TransformationGoal,
+  TransformationInfo,
+} from "./types";
 import { todayStr } from "./utils";
 
+/** `points` = total (consistency + transformation). Transformation info here
+ *  still contains private kg values — strip with publicTransformation() before
+ *  sending another person's entry to a participant. */
 export type RankedParticipant = ParticipantStats & {
+  consistencyPoints: number;
+  transformation: TransformationInfo | null;
   userId: string;
   fullName: string | null;
   displayMode: DisplayMode;
@@ -30,7 +43,9 @@ export async function buildLeaderboard(
 
   const { data: participants, error } = await admin
     .from("event_participants")
-    .select("user_id, display_mode, joined_at, profiles(full_name)")
+    .select(
+      "user_id, display_mode, joined_at, goal, start_weight, transformation_override_points, profiles(full_name)",
+    )
     .eq("event_id", event.id)
     .eq("status", "active");
 
@@ -42,7 +57,11 @@ export async function buildLeaderboard(
 
   // Nothing to count before the start date.
   const activity = new Map<string, Map<string, DayActivity>>();
-  ids.forEach((id) => activity.set(id, new Map()));
+  const weighIns = new Map<string, WeighIn[]>();
+  ids.forEach((id) => {
+    activity.set(id, new Map());
+    weighIns.set(id, []);
+  });
 
   if (today >= event.start_date) {
     const [tracking, sessions, checkins] = await Promise.all([
@@ -61,7 +80,7 @@ export async function buildLeaderboard(
         .lte("logged_date", to),
       admin
         .from("checkins")
-        .select("user_id, created_at")
+        .select("user_id, created_at, weight")
         .in("user_id", ids)
         .gte("created_at", `${event.start_date}T00:00:00Z`)
         .lte("created_at", `${to}T23:59:59Z`),
@@ -87,7 +106,10 @@ export async function buildLeaderboard(
       day(r.user_id, r.logged_date).workout = true;
     }
     for (const r of checkins.data ?? []) {
-      day(r.user_id, String(r.created_at).slice(0, 10)).checkin = true;
+      const date = String(r.created_at).slice(0, 10);
+      day(r.user_id, date).checkin = true;
+      const weight = Number(r.weight);
+      if (weight > 0) weighIns.get(r.user_id)!.push({ date, weight });
     }
   }
 
@@ -97,8 +119,30 @@ export async function buildLeaderboard(
     participants.map((p) => {
       const profile = Array.isArray(p.profiles) ? p.profiles[0] : p.profiles;
       const stats = computeStats(activity.get(p.user_id)!, event.start_date, event.end_date, today);
+      const transformation = event.transformation_enabled
+        ? computeTransformation({
+            goal: (p.goal as TransformationGoal | null) ?? null,
+            startWeight: p.start_weight === null ? null : Number(p.start_weight),
+            weighIns: weighIns.get(p.user_id)!,
+            startDate: event.start_date,
+            endDate: event.end_date,
+            maxPoints: event.transformation_max_points,
+            overridePoints: (p.transformation_override_points as number | null) ?? null,
+          })
+        : null;
+
+      const badges = [...stats.badges];
+      if (transformation?.progressPct !== null && transformation?.progressPct !== undefined) {
+        if (transformation.progressPct >= 50) badges.push("progress_maker");
+        if (transformation.progressPct >= 100) badges.push("goal_crusher");
+      }
+
       return {
         ...stats,
+        badges,
+        consistencyPoints: stats.points,
+        points: stats.points + (transformation?.points ?? 0),
+        transformation,
         userId: p.user_id as string,
         fullName: (profile as { full_name: string | null } | null)?.full_name ?? null,
         displayMode: p.display_mode as DisplayMode,
@@ -107,12 +151,22 @@ export async function buildLeaderboard(
     }),
   );
 
-  // Podium badges only once the event is over (and only if they scored).
+  // Final awards only once the event is over (and only if they scored).
   if (ended) {
     const podium: BadgeCode[] = ["podium_gold", "podium_silver", "podium_bronze"];
     ranked.forEach((r) => {
       if (r.rank <= 3 && r.points > 0) r.badges = [...r.badges, podium[r.rank - 1]];
     });
+
+    const topBy = (score: (r: RankedParticipant) => number) =>
+      ranked.reduce<RankedParticipant | null>(
+        (best, r) => (score(r) > 0 && (!best || score(r) > score(best)) ? r : best),
+        null,
+      );
+    topBy((r) => r.consistencyPoints)?.badges.push("consistency_king");
+    if (event.transformation_enabled) {
+      topBy((r) => r.transformation?.points ?? 0)?.badges.push("best_transformation");
+    }
   }
 
   return ranked;

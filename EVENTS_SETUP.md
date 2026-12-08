@@ -89,3 +89,41 @@ Check-in Champ, Hydration Hero, Comeback Kid, Finisher, and the 🥇🥈🥉 pod
 **Participants** (non-clients) see a cut-down portal (Events, Daily Tracker, Check-ins, Profile) plus an
 "Apply for Coaching" offer on their challenge page. That's your conversion funnel.
 They do NOT show up in your Clients list, broadcasts or check-in reminders (those filter `role = client`).
+
+---
+
+# Update: Transformation scoring (Dec 9)
+
+## 1. Run the second migration (once)
+Supabase → SQL Editor → New query → paste all of
+`supabase/migrations/20261209_event_transformation.sql` → **Run**.
+
+## 2. Turn it on per event
+Coach Portal → Events → open the event → **Edit** → tick **Transformation scoring** → set
+**Max transformation points** (500 is a good default for 90 days) → Save.
+Leave it OFF for short challenges (21 days): weight change that fast is mostly water.
+
+## How it scores
+- People pick a goal (**Lose fat / Build muscle / Recomp**) + current weight when they join.
+  Anyone already in the event sees a "Set your goal" card on their challenge dashboard.
+- Every check-in weight inside the event dates updates their points straight away.
+- Scored as **% of a healthy goal** for the event length, not raw kg:
+  lose fat = 0.75% of body weight per week (max 10%), build muscle = 0.35% per week (max 5%).
+  Example, 90 days: lose ≈ 9.6% of body weight, gain ≈ 4.5%.
+- Points can only grow at a healthy pace. Faster than that earns nothing extra (a crash diet doesn't pay).
+- **Recomp** isn't auto-scored (the scale barely moves). Set their points yourself in the
+  **Transformation** tab after reviewing check-ins / photos.
+- In the Transformation tab you can also fix a goal or start weight, and type **final points** to
+  verify anyone's result. Clear the box to go back to automatic.
+
+## Who sees what
+| | Participant (self) | Other participants | Coach |
+|---|---|---|---|
+| Transformation points & % of goal | ✅ | ✅ | ✅ |
+| "+40 pts from last check-in" | ✅ | ✅ (Progress Updates) | ✅ |
+| Actual kg (start / latest / change) | ✅ | ❌ never | ✅ |
+
+## Final awards (when the event ends)
+👑 Consistency King (most consistency points) · 💪 Best Transformation (most transformation points) ·
+🥇🥈🥉 Overall podium (consistency + transformation).
+New badges: 📈 Progress Maker (50% of goal), 🎯 Goal Crusher (100% of goal).

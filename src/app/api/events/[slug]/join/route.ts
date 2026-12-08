@@ -1,6 +1,7 @@
 import { getAuthUser, getProfile, getSupabaseAdmin, isActiveClient, jsonError } from "@/lib/supabase-server";
 import { countSeatsTaken, getEventBySlug } from "@/lib/events/leaderboard";
 import { eventPhase, priceFor } from "@/lib/events/utils";
+import { parseGoalInput } from "@/lib/events/transformation";
 
 /**
  * POST /api/events/[slug]/join
@@ -8,7 +9,7 @@ import { eventPhase, priceFor } from "@/lib/events/utils";
  * Free (or 100% client discount) → active immediately.
  * Paid → pending_payment until the coach confirms payment.
  */
-export async function POST(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const user = await getAuthUser();
     if (!user) return jsonError("Please log in or create an account first.", 401);
@@ -39,6 +40,16 @@ export async function POST(_req: Request, { params }: { params: Promise<{ slug: 
       if (taken >= event.capacity) return jsonError("Sorry — this event is full.", 409);
     }
 
+    // Transformation events need a goal + starting weight at sign-up.
+    const body = (await req.json().catch(() => ({}))) as { goal?: unknown; startWeight?: unknown };
+    let goal: string | null = null;
+    let startWeight: number | null = null;
+    if (event.transformation_enabled) {
+      const parsed = parseGoalInput(body.goal, body.startWeight);
+      if ("error" in parsed) return jsonError(parsed.error, 400);
+      ({ goal, startWeight } = parsed);
+    }
+
     const isClient = isActiveClient(profile);
     const amountDue = priceFor(event, isClient);
     const status = amountDue === 0 ? "active" : "pending_payment";
@@ -53,6 +64,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ slug: 
           is_client_at_join: isClient,
           amount_due: amountDue,
           payment_reference: null,
+          goal,
+          start_weight: startWeight,
           joined_at: new Date().toISOString(),
           approved_at: status === "active" ? new Date().toISOString() : null,
         },

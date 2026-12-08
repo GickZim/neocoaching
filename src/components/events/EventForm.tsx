@@ -31,6 +31,8 @@ type FormState = {
   prizes: string;
   status: EventStatus;
   featured: boolean;
+  transformation_enabled: boolean;
+  transformation_max_points: string;
 };
 
 const DEFAULT_PAYMENT =
@@ -55,6 +57,8 @@ function toForm(e?: NeoEvent): FormState {
     prizes: e?.prizes ?? "",
     status: e?.status ?? "draft",
     featured: e?.featured ?? false,
+    transformation_enabled: e?.transformation_enabled ?? false,
+    transformation_max_points: String(e?.transformation_max_points ?? 500),
   };
 }
 
@@ -119,6 +123,8 @@ export default function EventForm({ event }: { event?: NeoEvent }) {
       prizes: f.prizes.trim() || null,
       status: f.status,
       featured: f.featured,
+      transformation_enabled: f.transformation_enabled,
+      transformation_max_points: Math.max(0, Math.min(5000, Math.round(Number(f.transformation_max_points) || 0))),
     };
 
     // Only one featured event drives the homepage popup.
@@ -331,6 +337,41 @@ export default function EventForm({ event }: { event?: NeoEvent }) {
             className="field-premium text-sm h-24 resize-y"
           />
         </Field>
+      </div>
+
+      {/* Transformation scoring */}
+      <div className="bg-[#0a0a0a] border border-white/6 rounded-2xl p-5 sm:p-6 space-y-4">
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={f.transformation_enabled}
+            onChange={(e) => set("transformation_enabled", e.target.checked)}
+            className="w-4 h-4 mt-0.5 accent-[#D4AF37]"
+          />
+          <span>
+            <span className="font-bold block">Transformation scoring</span>
+            <span className="text-xs text-white/40">
+              Participants pick a goal (lose fat / build muscle / recomp) and starting weight when they join.
+              Points update after every check-in, scored as % of a healthy goal. Recommended for 8+ week
+              challenges. Short challenges mostly measure water weight.
+            </span>
+          </span>
+        </label>
+        {f.transformation_enabled && (
+          <Field
+            label="Max transformation points"
+            hint="Points for reaching 100% of a healthy goal. ~20% of what a very consistent person earns works well (90 days ≈ 500)."
+          >
+            <input
+              type="number"
+              min={0}
+              max={5000}
+              value={f.transformation_max_points}
+              onChange={(e) => set("transformation_max_points", e.target.value)}
+              className="field-premium text-sm"
+            />
+          </Field>
+        )}
       </div>
 
       {/* Publishing */}

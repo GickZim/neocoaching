@@ -15,6 +15,8 @@ import {
   StatTile,
   TrainedTodayStrip,
 } from "@/components/events/ChallengeWidgets";
+import { MyTransformationCard, ProgressUpdates } from "@/components/events/TransformationWidgets";
+import { BADGES } from "@/lib/events/badges";
 import type { DisplayMode, LeaderboardResponse } from "@/lib/events/types";
 
 function Card({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
@@ -127,10 +129,32 @@ export default function MyChallengePage() {
 
       {me && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <StatTile label="Points" value={me.points} />
+          <StatTile
+            label="Total points"
+            value={me.points}
+            sub={me.transformation ? `${me.consistencyPoints} consistency + ${me.transformation.points} progress` : undefined}
+          />
           <StatTile label="Workouts" value={me.workouts} sub={`${me.adherence}% adherence`} />
           <StatTile label="Current streak" value={`🔥 ${me.currentStreak}`} sub={`Best: ${me.bestStreak}`} />
           <StatTile label="Check-ins" value={me.checkins} sub={`${me.mealDays} on-plan meal days`} />
+        </div>
+      )}
+
+      {event.transformation_enabled && (
+        <div className="grid lg:grid-cols-2 gap-6">
+          {me?.transformation && (
+            <Card title="My Transformation 📈">
+              <MyTransformationCard
+                slug={event.slug}
+                t={me.transformation}
+                maxPoints={event.transformation_max_points}
+                onSaved={load}
+              />
+            </Card>
+          )}
+          <Card title="Progress Updates">
+            <ProgressUpdates entries={leaderboard} />
+          </Card>
         </div>
       )}
 
@@ -149,7 +173,7 @@ export default function MyChallengePage() {
       </div>
 
       {me && (
-        <Card title={`Badges · ${me.badges.length}/11`}>
+        <Card title={`Badges · ${me.badges.length}/${BADGES.length}`}>
           <BadgeGrid earned={me.badges} />
         </Card>
       )}
@@ -186,7 +210,9 @@ export default function MyChallengePage() {
       )}
 
       <p className="text-xs text-white/30 text-center">
-        Points come from your Daily Tracker, completed workouts and weekly check-ins. Body stats are never shown to other members.
+        Points come from your Daily Tracker, completed workouts and weekly check-ins
+        {event.transformation_enabled && ", plus progress toward your goal from the weight in each check-in"}. Your kg
+        are never shown to other members.
       </p>
     </div>
   );

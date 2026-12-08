@@ -134,6 +134,23 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
                   </div>
                 ))}
               </div>
+
+              {event.transformation_enabled && (
+                <div className="mt-4 rounded-2xl border border-[#D4AF37]/20 bg-[#D4AF37]/[0.04] p-5">
+                  <p className="font-bold text-white">
+                    📈 Transformation points: up to <span className="text-[#D4AF37]">+{event.transformation_max_points}</span>
+                  </p>
+                  <p className="text-sm text-white/55 mt-2 leading-relaxed">
+                    Pick your goal (lose fat, build muscle or recomp) when you join. Every weekly check-in updates your
+                    progress points, scored as a % of a <strong className="text-white">healthy</strong> goal for your
+                    body, so a 60 kg and a 120 kg athlete compete fairly. Going faster than a healthy pace earns nothing
+                    extra. Your kg stay private; others only see the points.
+                  </p>
+                  <p className="text-xs text-white/40 mt-3">
+                    Final awards: 👑 Consistency King · 💪 Best Transformation · 🥇 Overall Champion
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
