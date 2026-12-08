@@ -3,9 +3,11 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
 const navLinks = [
+  { label: "Events",   href: "/events" },
   { label: "Programs", href: "#programs" },
   { label: "Results",  href: "#transformations" },
   { label: "About",    href: "#about" },
@@ -15,6 +17,7 @@ const navLinks = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -30,10 +33,17 @@ export default function Navbar() {
 
   const handleNavClick = (href: string) => {
     setMobileOpen(false);
-    // Smooth scroll to section
+    // Full page link (e.g. /events)
+    if (href.startsWith("/")) {
+      router.push(href);
+      return;
+    }
+    // Smooth scroll to section — or go back to the homepage section
+    // when we're on another page (e.g. /events).
     const id = href.replace("#", "");
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: "smooth" });
+    else router.push(`/${href}`);
   };
 
   return (

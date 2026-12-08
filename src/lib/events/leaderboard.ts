@@ -1,0 +1,128 @@
+/**
+ * Server-only: loads every active participant's activity for an event and
+ * turns it into stats + ranks. Uses the service-role client because
+ * participants need to see each other's AGGREGATES (never raw data).
+ */
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { computeStats, emptyDay, rankEntries, type DayActivity } from "./scoring";
+import type { BadgeCode, DisplayMode, NeoEvent, ParticipantStats } from "./types";
+import { todayStr } from "./utils";
+
+export type RankedParticipant = ParticipantStats & {
+  userId: string;
+  fullName: string | null;
+  displayMode: DisplayMode;
+  joinedAt: string;
+  rank: number;
+};
+
+export async function getEventBySlug(admin: SupabaseClient, slug: string) {
+  const { data } = await admin.from("events").select("*").eq("slug", slug).maybeSingle();
+  return (data as NeoEvent | null) ?? null;
+}
+
+export async function buildLeaderboard(
+  admin: SupabaseClient,
+  event: NeoEvent,
+): Promise<RankedParticipant[]> {
+  const today = todayStr();
+
+  const { data: participants, error } = await admin
+    .from("event_participants")
+    .select("user_id, display_mode, joined_at, profiles(full_name)")
+    .eq("event_id", event.id)
+    .eq("status", "active");
+
+  if (error) throw error;
+  if (!participants?.length) return [];
+
+  const ids = participants.map((p) => p.user_id as string);
+  const to = today < event.end_date ? today : event.end_date;
+
+  // Nothing to count before the start date.
+  const activity = new Map<string, Map<string, DayActivity>>();
+  ids.forEach((id) => activity.set(id, new Map()));
+
+  if (today >= event.start_date) {
+    const [tracking, sessions, checkins] = await Promise.all([
+      admin
+        .from("daily_tracking")
+        .select("user_id, tracking_date, workout_completed, meal_plan_followed, water_intake")
+        .in("user_id", ids)
+        .gte("tracking_date", event.start_date)
+        .lte("tracking_date", to),
+      admin
+        .from("workout_sessions")
+        .select("user_id, logged_date")
+        .in("user_id", ids)
+        .eq("completed", true)
+        .gte("logged_date", event.start_date)
+        .lte("logged_date", to),
+      admin
+        .from("checkins")
+        .select("user_id, created_at")
+        .in("user_id", ids)
+        .gte("created_at", `${event.start_date}T00:00:00Z`)
+        .lte("created_at", `${to}T23:59:59Z`),
+    ]);
+
+    if (tracking.error) throw tracking.error;
+    if (sessions.error) throw sessions.error;
+    if (checkins.error) throw checkins.error;
+
+    const day = (userId: string, date: string) => {
+      const m = activity.get(userId)!;
+      if (!m.has(date)) m.set(date, emptyDay());
+      return m.get(date)!;
+    };
+
+    for (const r of tracking.data ?? []) {
+      const d = day(r.user_id, r.tracking_date);
+      d.workout = d.workout || Boolean(r.workout_completed);
+      d.meal = d.meal || Boolean(r.meal_plan_followed);
+      d.water = Math.max(d.water, Number(r.water_intake) || 0);
+    }
+    for (const r of sessions.data ?? []) {
+      day(r.user_id, r.logged_date).workout = true;
+    }
+    for (const r of checkins.data ?? []) {
+      day(r.user_id, String(r.created_at).slice(0, 10)).checkin = true;
+    }
+  }
+
+  const ended = today > event.end_date;
+
+  const ranked = rankEntries(
+    participants.map((p) => {
+      const profile = Array.isArray(p.profiles) ? p.profiles[0] : p.profiles;
+      const stats = computeStats(activity.get(p.user_id)!, event.start_date, event.end_date, today);
+      return {
+        ...stats,
+        userId: p.user_id as string,
+        fullName: (profile as { full_name: string | null } | null)?.full_name ?? null,
+        displayMode: p.display_mode as DisplayMode,
+        joinedAt: p.joined_at as string,
+      };
+    }),
+  );
+
+  // Podium badges only once the event is over (and only if they scored).
+  if (ended) {
+    const podium: BadgeCode[] = ["podium_gold", "podium_silver", "podium_bronze"];
+    ranked.forEach((r) => {
+      if (r.rank <= 3 && r.points > 0) r.badges = [...r.badges, podium[r.rank - 1]];
+    });
+  }
+
+  return ranked;
+}
+
+export async function countSeatsTaken(admin: SupabaseClient, eventId: string) {
+  const { count } = await admin
+    .from("event_participants")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId)
+    .in("status", ["active", "pending_payment", "payment_submitted"]);
+  return count ?? 0;
+}

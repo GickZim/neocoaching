@@ -21,11 +21,13 @@ import {
   Calculator,
   Flame,
   X,
+  Trophy,
 } from "lucide-react";
 import { ToastProvider } from "@/components/ui/toast";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/dashboard/events", icon: Trophy, label: "Events & Challenges" },
   { href: "/dashboard/checkins", icon: ClipboardCheck, label: "Check-ins" },
   {
     href: "/dashboard/weight-trend",
@@ -45,6 +47,15 @@ const navItems = [
   { href: "/dashboard/profile", icon: UserCircle, label: "My Profile" },
 ];
 
+// Non-client challenge members only see what a challenge needs.
+// Everything else is the upsell to full coaching.
+const PARTICIPANT_PAGES = new Set([
+  "/dashboard/events",
+  "/dashboard/tracker",
+  "/dashboard/checkins",
+  "/dashboard/profile",
+]);
+
 export default function DashboardLayout({
   children,
 }: {
@@ -56,6 +67,14 @@ export default function DashboardLayout({
   const [checking, setChecking] = useState(true);
   const [clientName, setClientName] = useState("");
   const [streak, setStreak] = useState(0);
+  const [role, setRole] = useState<string | null>(null);
+
+  // Participants landing on a client-only page get sent to their events.
+  useEffect(() => {
+    if (role !== "participant") return;
+    const allowed = [...PARTICIPANT_PAGES].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    if (!allowed) router.replace("/dashboard/events");
+  }, [role, pathname, router]);
 
   useEffect(() => {
     async function checkAccess() {
@@ -66,11 +85,12 @@ export default function DashboardLayout({
         router.replace("/login");
         return;
       }
-      const role = await getCurrentUserRole();
-      if (role !== "client") {
-        router.replace("/coach");
+      const currentRole = await getCurrentUserRole();
+      if (currentRole !== "client" && currentRole !== "participant") {
+        router.replace(currentRole === "coach" ? "/coach" : "/login");
         return;
       }
+      setRole(currentRole);
 
       // Load name + streak + expiry in parallel
       const [profileRes, trackingRes] = await Promise.all([
@@ -222,8 +242,11 @@ export default function DashboardLayout({
 
           {/* Nav */}
           <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-0.5">
-            {navItems.map(({ href, icon: Icon, label }) => {
-              const active = pathname === href;
+            {navItems
+              .filter(({ href }) => role !== "participant" || PARTICIPANT_PAGES.has(href))
+              .map(({ href, icon: Icon, label }) => {
+              const active =
+                pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
               return (
                 <Link
                   key={href}
@@ -255,7 +278,9 @@ export default function DashboardLayout({
                 <p className="text-sm font-semibold text-white truncate">
                   {clientName || "Client"}
                 </p>
-                <p className="text-xs text-white/30">Active Client</p>
+                <p className="text-xs text-white/30">
+                  {role === "participant" ? "Challenge Member" : "Active Client"}
+                </p>
               </div>
             </div>
             <button

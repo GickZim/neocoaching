@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Layers,
   Megaphone,
+  Trophy,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ToastProvider } from "@/components/ui/toast";
@@ -36,6 +37,12 @@ const menuItems = [
     href: "/coach/applicants",
     icon: Users,
     group: "Management",
+  },
+  {
+    name: "Events",
+    href: "/coach/events",
+    icon: Trophy,
+    group: "Marketing",
   },
   {
     name: "Broadcasts",
