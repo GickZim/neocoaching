@@ -80,12 +80,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/60 to-transparent" />
         {/* Brand content over image */}
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          <Link href="/" className="flex items-center gap-2.5">
-            <Image src="/images/logo1.png" alt="NeoCoaching" width={42} height={42} className="rounded-lg" />
-            <span className="font-black text-xl">
-              <span className="text-[#D4AF37]">Neo</span>Coaching
-            </span>
-          </Link>
+          <div />
 
           <div>
             <blockquote className="text-3xl font-black leading-tight mb-4">
@@ -109,15 +104,6 @@ export default function LoginPage() {
       {/* ── Right panel: login form ── */}
       <div className="flex-1 flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-[420px]">
-          {/* Mobile logo */}
-          <div className="lg:hidden mb-8">
-            <Link href="/" className="flex items-center gap-2.5">
-              <Image src="/images/logo1.png" alt="NeoCoaching" width={36} height={36} className="rounded-lg" />
-              <span className="font-black text-lg">
-                <span className="text-[#D4AF37]">Neo</span>Coaching
-              </span>
-            </Link>
-          </div>
 
           {/* Back link */}
           <Link href="/" className="inline-flex items-center gap-1.5 text-white/40 hover:text-white text-sm mb-8 transition-colors">
