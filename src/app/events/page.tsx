@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Navbar from "@/components/layout/navbar";
 import Footer from "@/components/layout/footer";
 import EventCard from "@/components/events/EventCard";
 import { getSupabasePublic } from "@/lib/supabase-server";
@@ -27,7 +26,6 @@ export default async function EventsPage() {
 
   return (
     <main className="bg-black text-white min-h-screen">
-      <Navbar />
       <section className="max-w-7xl mx-auto px-5 sm:px-8 pt-36 pb-24">
         <p className="section-label mb-4">Events &amp; Challenges</p>
         <h1 className="text-4xl sm:text-6xl font-black tracking-tight max-w-3xl">

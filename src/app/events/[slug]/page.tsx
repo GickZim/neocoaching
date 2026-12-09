@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin, Trophy } from "lucide-react";
-import Navbar from "@/components/layout/navbar";
 import Footer from "@/components/layout/footer";
 import PromoCountdown from "@/components/PromoCountdown";
 import JoinEventPanel from "@/components/events/JoinEventPanel";
@@ -62,7 +61,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
 
   return (
     <main className="bg-black text-white min-h-screen">
-      <Navbar />
 
       {/* Hero */}
       <section className="relative pt-32 pb-16 overflow-hidden">
