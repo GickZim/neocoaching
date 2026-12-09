@@ -9,6 +9,7 @@ import { showToast } from "@/components/ui/toast";
 import EventForm from "@/components/events/EventForm";
 import { LeaderboardTable } from "@/components/events/ChallengeWidgets";
 import CoachTransformationRow from "@/components/events/CoachTransformationRow";
+import DeleteEventSection from "@/components/events/DeleteEventSection";
 import type { EventParticipant, LeaderboardEntry, NeoEvent } from "@/lib/events/types";
 import { formatMoney } from "@/lib/events/utils";
 
@@ -218,7 +219,12 @@ export default function CoachEventDetailPage() {
           <LeaderboardTable entries={board} />
         ))}
 
-      {tab === "edit" && <EventForm event={event} />}
+      {tab === "edit" && (
+        <div className="space-y-8">
+          <EventForm event={event} />
+          <DeleteEventSection event={event} participantCount={people.length} />
+        </div>
+      )}
     </div>
   );
 }
