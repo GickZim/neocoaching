@@ -1,4 +1,5 @@
 import { getAuthUser, getProfile, getSupabaseAdmin, jsonError } from "@/lib/supabase-server";
+import { parseGoalInput } from "@/lib/events/transformation";
 
 /**
  * POST { participantId, action: "approve" | "reject" | "remove" | "reinstate" }
@@ -16,8 +17,33 @@ export async function POST(req: Request) {
     const action = body.action;
     if (!participantId) return jsonError("participantId is required", 400);
 
-    const updates: Record<string, string | null> = {};
-    if (action === "approve" || action === "reinstate") {
+    const updates: Record<string, string | number | null> = {};
+    if (action === "transformation") {
+      // Coach edits goal / starting weight, and can set verified final points.
+      const t = body as {
+        goal?: unknown;
+        startWeight?: unknown;
+        overridePoints?: unknown;
+        note?: unknown;
+      };
+      if (t.goal !== undefined || t.startWeight !== undefined) {
+        const parsed = parseGoalInput(t.goal, t.startWeight);
+        if ("error" in parsed) return jsonError(parsed.error, 400);
+        updates.goal = parsed.goal;
+        updates.start_weight = parsed.startWeight;
+      }
+      if (t.overridePoints !== undefined) {
+        if (t.overridePoints === null || t.overridePoints === "") {
+          updates.transformation_override_points = null;
+        } else {
+          const pts = Number(t.overridePoints);
+          if (!Number.isInteger(pts) || pts < 0 || pts > 5000) return jsonError("Points must be 0–5000.", 400);
+          updates.transformation_override_points = pts;
+        }
+      }
+      if (typeof t.note === "string") updates.transformation_note = t.note.trim().slice(0, 300) || null;
+      if (!Object.keys(updates).length) return jsonError("Nothing to update", 400);
+    } else if (action === "approve" || action === "reinstate") {
       updates.status = "active";
       updates.approved_at = new Date().toISOString();
     } else if (action === "reject") {

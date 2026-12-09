@@ -10,6 +10,7 @@ export type ParticipantStatus =
   | "withdrawn";
 
 export type DisplayMode = "full" | "initials";
+export type TransformationGoal = "lose" | "gain" | "recomp";
 
 export type NeoEvent = {
   id: string;
@@ -30,6 +31,8 @@ export type NeoEvent = {
   prizes: string | null;
   status: EventStatus;
   featured: boolean;
+  transformation_enabled: boolean;
+  transformation_max_points: number;
   created_at: string;
   updated_at: string;
 };
@@ -45,6 +48,10 @@ export type EventParticipant = {
   display_mode: DisplayMode;
   joined_at: string;
   approved_at: string | null;
+  goal: TransformationGoal | null;
+  start_weight: number | null;
+  transformation_override_points: number | null;
+  transformation_note: string | null;
 };
 
 export type BadgeCode =
@@ -58,7 +65,11 @@ export type BadgeCode =
   | "finisher"
   | "podium_gold"
   | "podium_silver"
-  | "podium_bronze";
+  | "podium_bronze"
+  | "progress_maker"
+  | "goal_crusher"
+  | "consistency_king"
+  | "best_transformation";
 
 export type DayStatus = "done" | "active" | "missed" | "today" | "future";
 
@@ -78,12 +89,31 @@ export type ParticipantStats = {
   calendar: { date: string; status: DayStatus; points: number }[];
 };
 
+/** Weight-based progress toward the participant's goal. */
+export type TransformationInfo = {
+  goal: TransformationGoal | null;
+  points: number; // transformation points counted on the leaderboard
+  lastDelta: number; // points gained from the most recent weigh-in
+  progressPct: number | null; // % of the healthy goal reached (0-100), null = n/a
+  weighIns: number;
+  lastWeighIn: string | null; // YYYY-MM-DD
+  verified: boolean; // coach set the final points manually
+  cappedByPace: boolean; // progressing faster than the healthy pace
+  needsSetup: boolean; // no goal / no starting weight yet
+  // Private — only sent to the participant themselves and the coach.
+  startWeight?: number | null;
+  currentWeight?: number | null;
+  changeKg?: number | null;
+};
+
 export type LeaderboardEntry = {
   userId: string;
   name: string;
   initials: string;
   rank: number;
-  points: number;
+  points: number; // total = consistency + transformation
+  consistencyPoints: number;
+  transformation: TransformationInfo | null; // null when the event has it off
   workouts: number;
   currentStreak: number;
   trainedToday: boolean;
@@ -97,7 +127,14 @@ export type LeaderboardResponse = {
   phase: EventPhase;
   dayNumber: number;
   totalDays: number;
-  me: (ParticipantStats & { rank: number; displayMode: DisplayMode }) | null;
+  me:
+    | (ParticipantStats & {
+        rank: number;
+        displayMode: DisplayMode;
+        consistencyPoints: number;
+        transformation: TransformationInfo | null;
+      })
+    | null;
   leaderboard: LeaderboardEntry[];
   participantCount: number;
   trainedTodayCount: number;

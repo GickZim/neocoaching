@@ -1,6 +1,7 @@
 import { getAuthUser, getProfile, getSupabaseAdmin, jsonError } from "@/lib/supabase-server";
 import { buildLeaderboard, getEventBySlug } from "@/lib/events/leaderboard";
 import { displayName, eventDayNumber, eventPhase, eventTotalDays, initialsOf } from "@/lib/events/utils";
+import { publicTransformation } from "@/lib/events/transformation";
 import type { LeaderboardResponse } from "@/lib/events/types";
 
 // Full challenge dashboard — only for ACTIVE participants (and the coach).
@@ -53,6 +54,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
             calendar: mine.calendar,
             rank: mine.rank,
             displayMode: mine.displayMode,
+            consistencyPoints: mine.consistencyPoints,
+            transformation: mine.transformation, // includes own kg — it's theirs
+
           }
         : null,
       leaderboard: ranked.map((r) => ({
@@ -62,6 +66,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
         initials: !isCoach && r.displayMode === "initials" ? "•" : initialsOf(r.fullName),
         rank: r.rank,
         points: r.points,
+        consistencyPoints: r.consistencyPoints,
+        // Others see points + % of goal, never someone else's kg (coach sees all).
+        transformation:
+          r.transformation && !isCoach && r.userId !== user.id
+            ? publicTransformation(r.transformation)
+            : r.transformation,
         workouts: r.workouts,
         currentStreak: r.currentStreak,
         trainedToday: r.trainedToday,

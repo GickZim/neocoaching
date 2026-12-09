@@ -214,7 +214,18 @@ export function LeaderboardTable({ entries }: { entries: LeaderboardEntry[] }) {
             </p>
           </div>
           {e.trainedToday && <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" title="Trained today" />}
-          <span className="text-sm font-black text-white tabular-nums">{e.points}</span>
+          <div className="text-right shrink-0">
+            <p className="text-sm font-black text-white tabular-nums">{e.points}</p>
+            {e.transformation && e.transformation.points > 0 && (
+              <p
+                className="text-[10px] text-[#D4AF37] font-semibold whitespace-nowrap"
+                title={`${e.consistencyPoints} consistency + ${e.transformation.points} transformation`}
+              >
+                +{e.transformation.points} progress
+                {e.transformation.progressPct !== null && ` · ${e.transformation.progressPct}%`}
+              </p>
+            )}
+          </div>
         </div>
       ))}
     </div>

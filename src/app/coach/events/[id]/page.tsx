@@ -8,6 +8,8 @@ import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/ui/toast";
 import EventForm from "@/components/events/EventForm";
 import { LeaderboardTable } from "@/components/events/ChallengeWidgets";
+import CoachTransformationRow from "@/components/events/CoachTransformationRow";
+import DeleteEventSection from "@/components/events/DeleteEventSection";
 import type { EventParticipant, LeaderboardEntry, NeoEvent } from "@/lib/events/types";
 import { formatMoney } from "@/lib/events/utils";
 
@@ -15,7 +17,7 @@ type ParticipantRow = EventParticipant & {
   profiles: { full_name: string | null; email: string | null; whatsapp: string | null } | null;
 };
 
-type Tab = "people" | "leaderboard" | "edit";
+type Tab = "people" | "leaderboard" | "transformation" | "edit";
 
 const STATUS_STYLE: Record<string, string> = {
   active: "bg-green-500/10 text-green-400",
@@ -60,7 +62,7 @@ export default function CoachEventDetailPage() {
   }, [fetchAll, apply]);
 
   useEffect(() => {
-    if (tab !== "leaderboard" || !event) return;
+    if ((tab !== "leaderboard" && tab !== "transformation") || !event) return;
     fetch(`/api/events/${event.slug}/leaderboard`)
       .then((r) => r.json())
       .then((j) => setBoard(j.success ? j.leaderboard : []));
@@ -78,6 +80,14 @@ export default function CoachEventDetailPage() {
     if (!json.success) return showToast(json.error || "Failed.", "error");
     showToast(action === "approve" ? "Payment confirmed — they're in ✅" : "Updated.", "success");
     load();
+  }
+
+  function reloadBoard() {
+    load();
+    if (!event) return;
+    fetch(`/api/events/${event.slug}/leaderboard`)
+      .then((r) => r.json())
+      .then((j) => setBoard(j.success ? j.leaderboard : []));
   }
 
   if (loading) return <div className="flex justify-center py-32"><Loader2 className="animate-spin text-[#D4AF37]" /></div>;
@@ -118,7 +128,7 @@ export default function CoachEventDetailPage() {
       </div>
 
       <div className="flex gap-1 p-1 bg-white/[0.03] rounded-xl w-fit">
-        {(["people", "leaderboard", "edit"] as Tab[]).map((t) => (
+        {(["people", "leaderboard", ...(event.transformation_enabled ? ["transformation"] : []), "edit"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -177,6 +187,29 @@ export default function CoachEventDetailPage() {
         </div>
       )}
 
+      {tab === "transformation" &&
+        (board === null ? (
+          <div className="flex justify-center py-16"><Loader2 className="animate-spin text-[#D4AF37]" /></div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs text-white/40">
+              Scored automatically from check-in weights as % of a healthy goal. Fix a goal or start weight here, or
+              set final points to verify a result (needed for recomp). Clear the points box to go back to automatic.
+            </p>
+            {people
+              .filter((p) => p.status === "active")
+              .map((p) => (
+                <CoachTransformationRow
+                  key={`${p.id}-${p.goal}-${p.start_weight}-${p.transformation_override_points}`}
+                  participant={p}
+                  name={p.profiles?.full_name || "Unknown"}
+                  live={board.find((b) => b.userId === p.user_id)?.transformation ?? null}
+                  onSaved={reloadBoard}
+                />
+              ))}
+          </div>
+        ))}
+
       {tab === "leaderboard" &&
         (board === null ? (
           <div className="flex justify-center py-16"><Loader2 className="animate-spin text-[#D4AF37]" /></div>
@@ -186,7 +219,12 @@ export default function CoachEventDetailPage() {
           <LeaderboardTable entries={board} />
         ))}
 
-      {tab === "edit" && <EventForm event={event} />}
+      {tab === "edit" && (
+        <div className="space-y-8">
+          <EventForm event={event} />
+          <DeleteEventSection event={event} participantCount={people.length} />
+        </div>
+      )}
     </div>
   );
 }
