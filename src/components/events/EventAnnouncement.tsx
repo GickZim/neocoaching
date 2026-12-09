@@ -10,15 +10,16 @@ import type { NeoEvent } from "@/lib/events/types";
 import { eventPhase, formatMoney, priceFor, todayStr } from "@/lib/events/utils";
 
 const STORAGE_KEY = "neo_event_popup_dismissed";
-const SNOOZE_DAYS = 7;
+const FIRST_DELAY_MS = 6_000; // first appearance after opening the site
+const SNOOZE_MS = 60_000; // "Not now" -> comes back after 1 minute
 
+/** X button = never show this event's popup again on this device. */
 function wasDismissed(eventId: string): boolean {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return false;
     const map = JSON.parse(raw) as Record<string, number>;
-    const at = map[eventId];
-    return Boolean(at && Date.now() - at < SNOOZE_DAYS * 86_400_000);
+    return Boolean(map[eventId]);
   } catch {
     return false;
   }
@@ -31,18 +32,21 @@ function rememberDismiss(eventId: string) {
     map[eventId] = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch {
-    /* storage blocked — popup just shows again next visit */
+    /* storage blocked — popup may show again on the next visit */
   }
 }
 
 /**
  * Slide-in card (bottom corner) for the FEATURED event.
  * Not a full-screen popup: Google penalises intrusive mobile interstitials.
- * Appears after 6s or 35% scroll, once per visitor per 7 days.
+ * Appears 6s after the site opens (never on scroll or tap).
+ * "Not now" -> returns after 1 minute. X (or Join) -> never again for that event.
  */
 export default function EventAnnouncement() {
   const [event, setEvent] = useState<NeoEvent | null>(null);
   const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [snoozes, setSnoozes] = useState(0);
 
   useEffect(() => {
     supabase
@@ -59,24 +63,22 @@ export default function EventAnnouncement() {
       });
   }, []);
 
+  // One timer: first show after 6s, then after every "Not now" wait 1 minute.
   useEffect(() => {
-    if (!event) return;
-    const show = () => setOpen(true);
-    const timer = setTimeout(show, 6000);
-    const onScroll = () => {
-      const scrolled = window.scrollY / (document.body.scrollHeight - window.innerHeight);
-      if (scrolled > 0.35) show();
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, [event]);
+    if (!event || dismissed || open) return;
+    const timer = setTimeout(() => setOpen(true), snoozes === 0 ? FIRST_DELAY_MS : SNOOZE_MS);
+    return () => clearTimeout(timer);
+  }, [event, dismissed, open, snoozes]);
 
-  function close() {
+  function closeForever() {
     if (event) rememberDismiss(event.id);
+    setDismissed(true);
     setOpen(false);
+  }
+
+  function notNow() {
+    setOpen(false);
+    setSnoozes((n) => n + 1);
   }
 
   if (!event) return null;
@@ -95,7 +97,7 @@ export default function EventAnnouncement() {
           role="dialog"
           aria-label={`${event.title} announcement`}
         >
-          <button onClick={close} aria-label="Close" className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-black/60 text-white/60 hover:text-white">
+          <button onClick={closeForever} aria-label="Close" className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-black/60 text-white/60 hover:text-white">
             <X size={14} />
           </button>
           <div className="relative h-24 bg-gradient-to-br from-[#1a1200] to-black">
@@ -120,10 +122,10 @@ export default function EventAnnouncement() {
               </p>
             )}
             <div className="flex items-center gap-3 mt-4">
-              <Link href={`/events/${event.slug}`} onClick={close} className="btn-gold text-sm px-5 py-2.5 flex-1 text-center">
+              <Link href={`/events/${event.slug}`} onClick={closeForever} className="btn-gold text-sm px-5 py-2.5 flex-1 text-center">
                 {price === 0 ? "Join Free" : `Join · ${formatMoney(price, event.currency)}`}
               </Link>
-              <button onClick={close} className="text-xs text-white/40 hover:text-white">Not now</button>
+              <button onClick={notNow} className="text-xs text-white/40 hover:text-white">Not now</button>
             </div>
           </div>
         </motion.div>
