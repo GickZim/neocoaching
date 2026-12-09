@@ -1,8 +1,5 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ArrowRight, Star } from "lucide-react";
 
 const stats = [
@@ -24,11 +21,8 @@ export default function HeroSection() {
           {/* ── Left: Copy ── */}
           <div className="order-2 lg:order-1">
             {/* Social proof pill */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-2 mb-6"
+            <div style={{ animationDelay: "0s" }}
+              className="hero-fade inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-2 mb-6"
             >
               <div className="flex -space-x-1">
                 {[...Array(5)].map((_, i) => (
@@ -38,14 +32,10 @@ export default function HeroSection() {
               <span className="text-xs text-white/60 font-medium">
                 Trusted by <span className="text-white font-semibold">20+ clients</span> across 5 countries
               </span>
-            </motion.div>
+            </div>
 
             {/* Headline */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
-            >
+            <div className="hero-fade" style={{ animationDelay: "0.1s" }}>
               <p className="section-label mb-4">Elite Online Coaching</p>
               <h1 className="text-5xl sm:text-6xl xl:text-7xl font-black leading-[1.05] tracking-tight">
                 Transform Your Body.
@@ -61,25 +51,19 @@ export default function HeroSection() {
                   Build Confidence.
                 </span>
               </h1>
-            </motion.div>
+            </div>
 
             {/* Sub-copy */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.2 }}
-              className="text-white/55 mt-6 text-lg leading-relaxed max-w-lg"
+            <p style={{ animationDelay: "0.2s" }}
+              className="hero-fade text-white/55 mt-6 text-lg leading-relaxed max-w-lg"
             >
               Personalized coaching, nutrition guidance and accountability
               systems designed to help you achieve sustainable results — not just short-term fixes.
-            </motion.p>
+            </p>
 
             {/* CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.3 }}
-              className="flex flex-col sm:flex-row gap-3 mt-9"
+            <div style={{ animationDelay: "0.3s" }}
+              className="hero-fade flex flex-col sm:flex-row gap-3 mt-9"
             >
               <Link href="/apply" className="btn-gold flex items-center justify-center gap-2 group text-base">
                 Apply Now
@@ -88,22 +72,17 @@ export default function HeroSection() {
                   className="group-hover:translate-x-1 transition-transform"
                 />
               </Link>
-              <button
-                onClick={() => {
-                  document.getElementById("transformations")?.scrollIntoView({ behavior: "smooth" });
-                }}
+              <a
+                href="#transformations"
                 className="flex items-center justify-center gap-2 border border-white/15 hover:border-[#D4AF37]/40 text-white/70 hover:text-white px-8 py-3.5 rounded-full font-semibold transition-all duration-200 text-base"
               >
                 View Results
-              </button>
-            </motion.div>
+              </a>
+            </div>
 
             {/* Stats */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.45 }}
-              className="flex gap-8 mt-12 pt-8 border-t border-white/6"
+            <div style={{ animationDelay: "0.45s" }}
+              className="hero-fade flex gap-8 mt-12 pt-8 border-t border-white/6"
             >
               {stats.map((s) => (
                 <div key={s.label}>
@@ -121,15 +100,12 @@ export default function HeroSection() {
                   <p className="text-white/45 text-sm mt-0.5">{s.label}</p>
                 </div>
               ))}
-            </motion.div>
+            </div>
           </div>
 
           {/* ── Right: Hero image ── */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, delay: 0.1 }}
-            className="order-1 lg:order-2 relative"
+          <div style={{ animationDelay: "0.1s" }}
+            className="hero-fade order-1 lg:order-2 relative"
           >
             {/* Glow behind image */}
             <div className="absolute inset-0 bg-[#D4AF37]/10 blur-[60px] rounded-3xl" />
@@ -169,7 +145,7 @@ export default function HeroSection() {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

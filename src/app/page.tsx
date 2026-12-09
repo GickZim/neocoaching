@@ -1,4 +1,3 @@
-import Navbar from "@/components/layout/navbar";
 import Footer from "@/components/layout/footer";
 import HeroSection from "@/sections/hero/hero-section";
 import NeoMethodSection from "@/sections/neo-method/neomethod-sections";
@@ -15,7 +14,6 @@ import EventAnnouncement from "@/components/events/EventAnnouncement";
 export default function Home() {
   return (
     <main>
-      <Navbar />
       <HeroSection />
       <EventsSection />
       <NeoMethodSection />
