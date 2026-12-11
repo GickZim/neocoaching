@@ -12,7 +12,7 @@ export default function CoachPartnersPage() {
   const [events, setEvents] = useState<EventOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fetchAll = useCallback(async () => {
     const [res, ev] = await Promise.all([
@@ -56,8 +56,15 @@ export default function CoachPartnersPage() {
         </p>
       </div>
 
-      <PartnerForm events={events} onCreated={(w) => { setNotice(w || ""); load(); }} />
-      {notice && <p className="text-[#D4AF37] text-sm">{notice}</p>}
+      <PartnerForm events={events} onCreated={(i) => {
+        setNotice(i.warning ? { ok: false, text: `Created ${i.name} (code ${i.code}). ${i.warning}` } : { ok: true, text: `Created ${i.name} — code ${i.code}` });
+        load();
+      }} />
+      {notice && (
+        <p className={`text-sm font-semibold rounded-xl px-4 py-3 border ${notice.ok ? "text-green-400 border-green-500/30 bg-green-500/5" : "text-[#D4AF37] border-[#D4AF37]/30 bg-[#D4AF37]/5"}`}>
+          {notice.text}
+        </p>
+      )}
       {error && <p className="text-[#ff4d45] text-sm">{error}</p>}
 
       {loading ? (

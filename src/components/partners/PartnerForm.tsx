@@ -7,7 +7,7 @@ import { callPartnersApi, type EventOption } from "./partner-types";
 
 const DEFAULTS: Record<PartnerKind, number> = { ambassador: 15, creator: 10 };
 
-export default function PartnerForm({ events, onCreated }: { events: EventOption[]; onCreated: (warning?: string | null) => void }) {
+export default function PartnerForm({ events, onCreated }: { events: EventOption[]; onCreated: (info: { name: string; code: string; warning?: string | null }) => void }) {
   const [kind, setKind] = useState<PartnerKind>("ambassador");
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
@@ -38,8 +38,9 @@ export default function PartnerForm({ events, onCreated }: { events: EventOption
     });
     setBusy(false);
     if (!res.success) return setError(res.error || "Could not create.");
-    setName(""); setContact(""); setPercent(""); setCode(""); setEventId(""); setEmail("");
-    onCreated(res.warning);
+    const keepEmail = email;
+    setName(""); setContact(""); setPercent(""); setCode(""); setEventId(""); setEmail(res.warning ? keepEmail : "");
+    onCreated({ name: res.partner?.name ?? name, code: res.partner?.code ?? "", warning: res.warning });
   }
 
   return (

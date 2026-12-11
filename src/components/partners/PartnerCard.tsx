@@ -16,6 +16,8 @@ export default function PartnerCard({
   onChanged: () => void;
 }) {
   const [msg, setMsg] = useState("");
+  const [linkMsg, setLinkMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [linking, setLinking] = useState(false);
   const [percent, setPercent] = useState(String(partner.discount_percent));
   const [email, setEmail] = useState("");
   const [newItem, setNewItem] = useState("");
@@ -30,6 +32,17 @@ export default function PartnerCard({
     setMsg("");
     const res = await callPartnersApi(`/api/coach/partners/${partner.id}`, "PATCH", patch);
     if (!res.success) return setMsg(res.error || "Could not save.");
+    onChanged();
+  }
+
+  async function linkAccount(emailToLink: string) {
+    setLinking(true);
+    setLinkMsg(null);
+    const res = await callPartnersApi(`/api/coach/partners/${partner.id}`, "PATCH", { accountEmail: emailToLink });
+    setLinking(false);
+    if (!res.success) return setLinkMsg({ ok: false, text: res.error || "Could not link." });
+    setEmail("");
+    setLinkMsg({ ok: true, text: emailToLink ? "Linked ✓" : "Unlinked." });
     onChanged();
   }
 
@@ -68,7 +81,7 @@ export default function PartnerCard({
           {partner.contact && <p className="text-xs text-white/40 mt-0.5">{partner.contact}</p>}
           <p className="text-xs text-white/35 mt-0.5">
             {scoped ? `Only: ${scoped.title}` : "All events"}
-            {partner.free_entry && (partner.user_id ? " · free entry ✓" : " · free entry (link their account)")}
+            {partner.free_entry && (partner.user_id ? " · free entry ✓" : " · free entry (needs a linked account)")}
           </p>
         </div>
         <button onClick={() => copy(partner.code, "code")} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#D4AF37] font-black tracking-wider">
@@ -108,10 +121,23 @@ export default function PartnerCard({
           <input value={percent} onChange={(e) => setPercent(e.target.value)} inputMode="numeric" className="field-premium text-sm w-24 mt-1 block" />
         </label>
         <button onClick={() => save({ discountPercent: percent })} className="text-xs px-3 py-2.5 rounded-xl border border-white/10 text-white/70">Save %</button>
-        <label className="text-xs text-white/40 flex-1 min-w-[180px]">Link their account (email)
-          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder={partner.user_id ? "Linked ✓ — type to change" : "email@…"} className="field-premium text-sm mt-1 block w-full" />
-        </label>
-        <button onClick={() => email && save({ accountEmail: email }).then(() => setEmail(""))} className="text-xs px-3 py-2.5 rounded-xl border border-white/10 text-white/70">Link</button>
+        <div className="text-xs text-white/40 flex-1 min-w-[220px]">
+          <label>Link their account (email)
+            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email they signed up with" className="field-premium text-sm mt-1 block w-full" />
+          </label>
+          <p className={`mt-1.5 ${partner.user_id ? "text-green-400" : "text-white/35"}`}>
+            {partner.user_id ? `Linked account: ${partner.account_email ?? "✓"}` : "No account linked yet"}
+          </p>
+        </div>
+        <button disabled={linking || !email.trim()} onClick={() => linkAccount(email)} className="text-xs px-3 py-2.5 rounded-xl border border-white/10 text-white/70 disabled:opacity-40">
+          {linking ? "Linking…" : "Link"}
+        </button>
+        {partner.user_id && (
+          <button disabled={linking} onClick={() => linkAccount("")} className="text-xs px-3 py-2.5 rounded-xl border border-white/10 text-white/40 hover:text-[#ff4d45]">Unlink</button>
+        )}
+        {linkMsg && (
+          <p className={`basis-full text-sm font-semibold ${linkMsg.ok ? "text-green-400" : "text-[#ff4d45]"}`}>{linkMsg.text}</p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-4 text-sm text-white/60">

@@ -1,6 +1,7 @@
 import { coachGuard, getSupabaseAdmin, jsonError } from "@/lib/supabase-server";
 import {
   DEFAULT_DISCOUNT,
+  findUserIdByEmail,
   isValidCode,
   normalizeCode,
   randomSuffix,
@@ -36,10 +37,22 @@ export async function GET() {
       stats.set(r.partner_id, s);
     }
 
+    // Show which email each partner's account is linked to.
+    const linkedIds = ((partners ?? []) as EventPartner[]).map((p) => p.user_id).filter((v): v is string => Boolean(v));
+    const emails = new Map<string, string | null>();
+    if (linkedIds.length) {
+      const { data: profs } = await admin.from("profiles").select("id, email").in("id", linkedIds);
+      for (const pr of profs ?? []) emails.set(pr.id, pr.email);
+    }
+
     const empty: PartnerStats = { signups: 0, paid: 0, revenue: 0, discountGiven: 0 };
     return Response.json({
       success: true,
-      partners: ((partners ?? []) as EventPartner[]).map((p) => ({ ...p, stats: stats.get(p.id) ?? empty })),
+      partners: ((partners ?? []) as EventPartner[]).map((p) => ({
+        ...p,
+        account_email: p.user_id ? emails.get(p.user_id) ?? null : null,
+        stats: stats.get(p.id) ?? empty,
+      })),
     });
   } catch (err) {
     console.error("partners list error:", err);
@@ -74,9 +87,8 @@ export async function POST(req: Request) {
     let warning: string | null = null;
     const email = typeof b.accountEmail === "string" ? b.accountEmail.trim().toLowerCase() : "";
     if (email) {
-      const { data } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle();
-      userId = data?.id ?? null;
-      if (!userId) warning = "No account with that email yet — open the partner and link it after they sign up.";
+      userId = await findUserIdByEmail(admin, email);
+      if (!userId) warning = `No account found for ${email} yet — once they've signed up, open their card and click Link.`;
     }
 
     const row = {

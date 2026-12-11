@@ -1,5 +1,5 @@
 import { coachGuard, getSupabaseAdmin, jsonError } from "@/lib/supabase-server";
-import { isValidCode, normalizeCode } from "@/lib/events/referrals";
+import { findUserIdByEmail, isValidCode, normalizeCode } from "@/lib/events/referrals";
 import type { PartnerDeliverable } from "@/lib/events/types";
 
 function cleanDeliverables(raw: unknown): PartnerDeliverable[] | null {
@@ -58,9 +58,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (!email) {
         updates.user_id = null;
       } else {
-        const { data } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle();
-        if (!data) return jsonError("No account found with that email — they need to sign up first.", 404);
-        updates.user_id = data.id;
+        const userId = await findUserIdByEmail(admin, email);
+        if (!userId) return jsonError(`No account found for ${email}. Check the spelling, or ask them to sign up first.`, 404);
+        updates.user_id = userId;
       }
     }
     if (!Object.keys(updates).length) return jsonError("Nothing to update.", 400);
