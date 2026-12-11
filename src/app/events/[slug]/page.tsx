@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin, Trophy } from "lucide-react";
@@ -170,7 +171,9 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
               </p>
             )}
           </div>
-          <JoinEventPanel event={event} />
+          <Suspense fallback={<div className="h-64 rounded-3xl bg-[#0a0a0a] border border-white/6" />}>
+              <JoinEventPanel event={event} />
+            </Suspense>
         </aside>
       </section>
 

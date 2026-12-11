@@ -75,3 +75,12 @@ export function isActiveClient(profile: ProfileLite | null): boolean {
 export function jsonError(message: string, status: number) {
   return Response.json({ success: false, error: message }, { status });
 }
+
+/** Guard for coach-only route handlers. Returns the error Response to send, or null if OK. */
+export async function coachGuard(): Promise<Response | null> {
+  const user = await getAuthUser();
+  if (!user) return jsonError("Unauthorized", 401);
+  const profile = await getProfile(user.id);
+  if (profile?.role !== "coach") return jsonError("Forbidden — coach access required", 403);
+  return null;
+}

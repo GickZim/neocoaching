@@ -53,6 +53,22 @@ export function priceFor(
   return Math.max(0, Math.round(discounted * 100) / 100);
 }
 
+/** Price with an optional referral code. Discounts never stack — the person
+ *  gets whichever is bigger: the client discount or the code discount. */
+export function priceWithCode(
+  e: Pick<NeoEvent, "price_non_client" | "client_discount_percent">,
+  isClient: boolean,
+  codePercent: number | null,
+): { price: number; percent: number; source: "none" | "client" | "code" } {
+  const base = Number(e.price_non_client) || 0;
+  const clientPct = isClient ? e.client_discount_percent : 0;
+  const codePct = codePercent ?? 0;
+  const percent = Math.max(clientPct, codePct);
+  const price = Math.max(0, Math.round(base * (1 - percent / 100) * 100) / 100);
+  const source = codePct > clientPct ? "code" : clientPct > 0 ? "client" : "none";
+  return { price, percent, source };
+}
+
 export function formatMoney(amount: number, currency = "USD"): string {
   if (amount === 0) return "Free";
   return new Intl.NumberFormat("en-US", {
