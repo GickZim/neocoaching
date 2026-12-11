@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle, Clock, Loader2, Lock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { EventParticipant, NeoEvent, TransformationGoal } from "@/lib/events/types";
 import GoalFields from "./GoalFields";
-import { eventPhase, formatMoney, priceFor } from "@/lib/events/utils";
+import ReferralCodeField, { type AppliedCode } from "./ReferralCodeField";
+import { eventPhase, formatMoney, priceFor, priceWithCode } from "@/lib/events/utils";
 
 type Mode = "signup" | "login";
 
@@ -24,6 +26,14 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
   const [reference, setReference] = useState("");
   const [goal, setGoal] = useState<TransformationGoal | "">("");
   const [startWeight, setStartWeight] = useState("");
+
+  // Referral code — can arrive pre-filled from a shared link (?ref=CODE).
+  const refFromLink = (useSearchParams().get("ref") ?? "").toUpperCase().slice(0, 24);
+  const [code, setCode] = useState(refFromLink);
+  const [applied, setApplied] = useState<AppliedCode | null>(null);
+  const codeField = (
+    <ReferralCodeField event={event} code={code} applied={applied} onCode={setCode} onApplied={setApplied} />
+  );
 
   const goalFields = event.transformation_enabled && (
     <div className="mt-5 pt-5 border-t border-white/6">
@@ -67,7 +77,10 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
     const res = await fetch(`/api/events/${event.slug}/join`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(event.transformation_enabled ? { goal, startWeight } : {}),
+      body: JSON.stringify({
+        ...(event.transformation_enabled ? { goal, startWeight } : {}),
+        ...(code.trim() ? { code: code.trim() } : {}),
+      }),
     });
     const json = await res.json();
     setBusy(false);
@@ -201,17 +214,20 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
   }
 
   /* ── Logged in, not joined ── */
-  const myPrice = priceFor(event, isClient);
+  const codePct = applied && !applied.codeNotNeeded ? applied.percent : null;
+  const myPrice = priceWithCode(event, isClient, codePct).price;
   if (userId) {
     return shell(
       <form onSubmit={joinSubmit}>
         <p className="section-label mb-2">{isClient ? "Client price" : "Your price"}</p>
         <p className="text-4xl font-black">{formatMoney(myPrice, event.currency)}</p>
-        {isClient && priceFor(event, false) > myPrice && (
+        {priceFor(event, false) > myPrice && (
           <p className="text-sm text-white/40 mt-1">
-            <span className="line-through">{formatMoney(priceFor(event, false), event.currency)}</span> · client perk applied
+            <span className="line-through">{formatMoney(priceFor(event, false), event.currency)}</span>
+            {" · "}{codePct ? "referral code applied" : "client perk applied"}
           </p>
         )}
+        {codeField}
         {goalFields}
         <button disabled={busy} className="btn-gold w-full mt-5 text-sm">
           {busy ? "Joining…" : myPrice === 0 ? "Join Free" : "Reserve My Spot"}
@@ -247,9 +263,10 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
         <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="field-premium text-sm" />
         <input required type="password" minLength={mode === "signup" ? 8 : undefined} placeholder={mode === "signup" ? "Create password (8+ characters)" : "Password"} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="field-premium text-sm" />
       </div>
+      {codeField}
       {goalFields}
       <button disabled={busy} className="btn-gold w-full mt-5 text-sm">
-        {busy ? "Please wait…" : `Continue — ${formatMoney(priceFor(event, false), event.currency)}`}
+        {busy ? "Please wait…" : `Continue — ${formatMoney(priceWithCode(event, false, codePct).price, event.currency)}`}
       </button>
       <p className="text-[11px] text-white/35 mt-3 flex items-center gap-1.5 justify-center">
         <Lock size={11} /> Coaching clients: log in to get your client price.

@@ -1,6 +1,7 @@
 import { getAuthUser, getProfile, getSupabaseAdmin, isActiveClient, jsonError } from "@/lib/supabase-server";
 import { countSeatsTaken, getEventBySlug } from "@/lib/events/leaderboard";
-import { eventPhase, priceFor } from "@/lib/events/utils";
+import { eventPhase, priceWithCode } from "@/lib/events/utils";
+import { findFreeEntryPartner, findPartnerByCode } from "@/lib/events/referrals";
 import { parseGoalInput } from "@/lib/events/transformation";
 
 /**
@@ -41,7 +42,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
 
     // Transformation events need a goal + starting weight at sign-up.
-    const body = (await req.json().catch(() => ({}))) as { goal?: unknown; startWeight?: unknown };
+    const body = (await req.json().catch(() => ({}))) as { goal?: unknown; startWeight?: unknown; code?: unknown };
     let goal: string | null = null;
     let startWeight: number | null = null;
     if (event.transformation_enabled) {
@@ -51,7 +52,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
 
     const isClient = isActiveClient(profile);
-    const amountDue = priceFor(event, isClient);
+
+    // Referral code (ambassador / creator). A code that was typed but isn't
+    // valid is rejected — we never silently charge the full price.
+    const typedCode = typeof body.code === "string" ? body.code.trim() : "";
+    let partner = null;
+    if (typedCode) {
+      partner = await findPartnerByCode(admin, typedCode, event.id);
+      if (!partner) return jsonError("That code isn't valid for this event.", 400);
+      if (partner.user_id === user.id) return jsonError("You can't use your own code.", 400);
+    }
+
+    const listPrice = priceWithCode(event, false, null).price;
+    const priced = priceWithCode(event, isClient, partner ? partner.discount_percent : null);
+
+    // Ambassadors with free entry (account linked by the coach) join free.
+    const freePartner = await findFreeEntryPartner(admin, user.id, event.id);
+    const amountDue = freePartner ? 0 : priced.price;
+    const usedCode = partner && priced.source === "code" && !freePartner ? partner : null;
     const status = amountDue === 0 ? "active" : "pending_payment";
 
     const { data: participant, error } = await admin
@@ -63,6 +81,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           status,
           is_client_at_join: isClient,
           amount_due: amountDue,
+          list_price: listPrice,
+          partner_id: usedCode?.id ?? null,
+          referral_code: usedCode?.code ?? null,
+          referral_discount_percent: usedCode?.discount_percent ?? null,
           payment_reference: null,
           goal,
           start_weight: startWeight,

@@ -20,6 +20,7 @@ import {
   Layers,
   Megaphone,
   Trophy,
+  Handshake,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ToastProvider } from "@/components/ui/toast";
@@ -42,6 +43,12 @@ const menuItems = [
     name: "Events",
     href: "/coach/events",
     icon: Trophy,
+    group: "Marketing",
+  },
+  {
+    name: "Partners",
+    href: "/coach/partners",
+    icon: Handshake,
     group: "Marketing",
   },
   {

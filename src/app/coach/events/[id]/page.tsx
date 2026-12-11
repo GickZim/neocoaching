@@ -156,6 +156,7 @@ export default function CoachEventDetailPage() {
                 </p>
                 <p className="text-xs text-white/50 mt-1">
                   {formatMoney(Number(p.amount_due), event.currency)}
+                  {p.referral_code && <> · Code: <span className="text-[#D4AF37]">{p.referral_code}</span> (−{p.referral_discount_percent}%)</>}
                   {p.payment_reference && <> · Ref: <span className="text-white">{p.payment_reference}</span></>}
                 </p>
               </div>

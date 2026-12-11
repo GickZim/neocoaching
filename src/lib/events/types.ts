@@ -52,6 +52,37 @@ export type EventParticipant = {
   start_weight: number | null;
   transformation_override_points: number | null;
   transformation_note: string | null;
+  partner_id: string | null;
+  referral_code: string | null;
+  referral_discount_percent: number | null;
+  list_price: number | null;
+};
+
+export type PartnerKind = "ambassador" | "creator";
+
+export type PartnerDeliverable = { id: string; label: string; done: boolean };
+
+export type EventPartner = {
+  id: string;
+  name: string;
+  kind: PartnerKind;
+  code: string;
+  discount_percent: number;
+  free_entry: boolean;
+  user_id: string | null;
+  event_id: string | null; // null = all events
+  contact: string | null;
+  deliverables: PartnerDeliverable[];
+  notes: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type PartnerStats = {
+  signups: number; // everyone who joined with the code (not withdrawn/rejected)
+  paid: number; // active (confirmed) participants
+  revenue: number; // money confirmed from referred participants
+  discountGiven: number; // total discount handed out on confirmed participants
 };
 
 export type BadgeCode =
