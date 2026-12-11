@@ -59,3 +59,25 @@ export function suggestCode(name: string, percent: number): string {
 export function randomSuffix(): string {
   return Math.random().toString(36).replace(/[^a-z0-9]/g, "").slice(0, 2).toUpperCase().padEnd(2, "X");
 }
+
+/**
+ * Find a user's id from their email. Checks the profiles table first, then
+ * falls back to the auth users list (covers accounts whose profile has no
+ * email saved). Returns null when nobody has that email.
+ */
+export async function findUserIdByEmail(admin: SupabaseClient, rawEmail: string): Promise<string | null> {
+  const email = rawEmail.trim().toLowerCase();
+  if (!email) return null;
+
+  const { data } = await admin.from("profiles").select("id").ilike("email", email.replace(/([\\%_])/g, "\\$1")).maybeSingle();
+  if (data?.id) return data.id as string;
+
+  for (let page = 1; page <= 10; page++) {
+    const { data: list, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error || !list?.users.length) break;
+    const hit = list.users.find((u) => u.email?.toLowerCase() === email);
+    if (hit) return hit.id;
+    if (list.users.length < 200) break;
+  }
+  return null;
+}
