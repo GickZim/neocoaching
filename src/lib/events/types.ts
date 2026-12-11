@@ -26,6 +26,9 @@ export type NeoEvent = {
   capacity: number | null;
   price_non_client: number;
   client_discount_percent: number;
+  early_bird_percent: number; // 0 = no early-bird offer
+  early_bird_ends: string | null; // YYYY-MM-DD, last day of the offer
+  early_bird_label: string | null;
   currency: string;
   payment_instructions: string | null;
   prizes: string | null;
@@ -149,6 +152,7 @@ export type LeaderboardEntry = {
   currentStreak: number;
   trainedToday: boolean;
   badges: BadgeCode[];
+  partnerKind: PartnerKind | null; // ambassador / creator pin
   isMe: boolean;
 };
 
@@ -177,5 +181,5 @@ export type PublicStatsResponse = {
   participantCount: number;
   trainedTodayCount: number;
   spotsLeft: number | null;
-  top3: { name: string; initials: string; points: number }[];
+  top3: { name: string; initials: string; points: number; partnerKind: PartnerKind | null }[];
 };

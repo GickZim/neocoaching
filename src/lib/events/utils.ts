@@ -41,32 +41,66 @@ export function eventDayNumber(
   return Math.max(0, Math.min(total, n));
 }
 
-/** Price this person pays. Clients get `client_discount_percent` off
- *  (100 = free for clients). */
-export function priceFor(
-  e: Pick<NeoEvent, "price_non_client" | "client_discount_percent">,
-  isClient: boolean,
+type PriceFields = Pick<
+  NeoEvent,
+  "price_non_client" | "client_discount_percent" | "early_bird_percent" | "early_bird_ends"
+>;
+
+/** Early-bird discount that applies today (0 when off or expired). The end date
+ *  is the LAST day of the offer. */
+export function earlyBirdPercent(
+  e: Pick<NeoEvent, "early_bird_percent" | "early_bird_ends">,
+  today = todayStr(),
 ): number {
-  const base = Number(e.price_non_client) || 0;
-  if (!isClient) return base;
-  const discounted = base * (1 - e.client_discount_percent / 100);
-  return Math.max(0, Math.round(discounted * 100) / 100);
+  if (!e.early_bird_percent) return 0;
+  if (e.early_bird_ends && today > e.early_bird_ends) return 0;
+  return e.early_bird_percent;
 }
 
-/** Price with an optional referral code. Discounts never stack — the person
- *  gets whichever is bigger: the client discount or the code discount. */
+const round2 = (n: number) => Math.max(0, Math.round(n * 100) / 100);
+
+/** What a non-client pays right now: base price minus the early-bird discount. */
+export function earlyBirdPrice(e: PriceFields, today = todayStr()): number {
+  const base = Number(e.price_non_client) || 0;
+  return round2(base * (1 - earlyBirdPercent(e, today) / 100));
+}
+
+/** Price with an optional referral code, calculated in this order:
+ *  1) early-bird discount (everyone), then
+ *  2) the BIGGER of the client discount or the code discount, taken off the
+ *     early-bird price. Client and code discounts never stack. */
 export function priceWithCode(
-  e: Pick<NeoEvent, "price_non_client" | "client_discount_percent">,
+  e: PriceFields,
   isClient: boolean,
   codePercent: number | null,
-): { price: number; percent: number; source: "none" | "client" | "code" } {
-  const base = Number(e.price_non_client) || 0;
+  today = todayStr(),
+): { price: number; percent: number; source: "none" | "client" | "code"; earlyBird: number } {
+  const earlyBird = earlyBirdPercent(e, today);
+  const afterEarly = earlyBirdPrice(e, today);
   const clientPct = isClient ? e.client_discount_percent : 0;
   const codePct = codePercent ?? 0;
   const percent = Math.max(clientPct, codePct);
-  const price = Math.max(0, Math.round(base * (1 - percent / 100) * 100) / 100);
   const source = codePct > clientPct ? "code" : clientPct > 0 ? "client" : "none";
-  return { price, percent, source };
+  return { price: round2(afterEarly * (1 - percent / 100)), percent, source, earlyBird };
+}
+
+/** Price this person pays (early bird first, then the client discount). */
+export function priceFor(e: PriceFields, isClient: boolean, today = todayStr()): number {
+  return priceWithCode(e, isClient, null, today).price;
+}
+
+/** Short text for the early-bird offer, or null when it isn't running. */
+export function earlyBirdBanner(
+  e: Pick<NeoEvent, "early_bird_percent" | "early_bird_ends" | "early_bird_label">,
+  today = todayStr(),
+): string | null {
+  const pct = earlyBirdPercent(e, today);
+  if (!pct) return null;
+  const label = e.early_bird_label?.trim() || "Early bird";
+  const until = e.early_bird_ends
+    ? ` until ${new Date(`${e.early_bird_ends}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`
+    : "";
+  return `${label}: ${pct}% off${until}`;
 }
 
 export function formatMoney(amount: number, currency = "USD"): string {

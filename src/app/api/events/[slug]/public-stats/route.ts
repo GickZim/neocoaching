@@ -28,6 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
           name: displayName(r.fullName, r.displayMode),
           initials: r.displayMode === "initials" ? "•" : initialsOf(r.fullName),
           points: r.points,
+          partnerKind: r.partnerKind,
         })),
     };
 

@@ -12,6 +12,7 @@ import type {
   DisplayMode,
   NeoEvent,
   ParticipantStats,
+  PartnerKind,
   TransformationGoal,
   TransformationInfo,
 } from "./types";
@@ -27,6 +28,7 @@ export type RankedParticipant = ParticipantStats & {
   fullName: string | null;
   displayMode: DisplayMode;
   joinedAt: string;
+  partnerKind: PartnerKind | null;
   rank: number;
 };
 
@@ -53,6 +55,19 @@ export async function buildLeaderboard(
   if (!participants?.length) return [];
 
   const ids = participants.map((p) => p.user_id as string);
+
+  // Ambassadors / creators (linked account + active) get a pin on the board.
+  const { data: partnerRows } = await admin
+    .from("event_partners")
+    .select("user_id, kind, event_id")
+    .in("user_id", ids)
+    .eq("active", true);
+  const partnerKinds = new Map<string, PartnerKind>();
+  for (const r of partnerRows ?? []) {
+    if (r.event_id && r.event_id !== event.id) continue;
+    // an ambassador pin wins if someone is both
+    if (!partnerKinds.has(r.user_id) || r.kind === "ambassador") partnerKinds.set(r.user_id, r.kind as PartnerKind);
+  }
   const to = today < event.end_date ? today : event.end_date;
 
   // Nothing to count before the start date.
@@ -147,6 +162,7 @@ export async function buildLeaderboard(
         fullName: (profile as { full_name: string | null } | null)?.full_name ?? null,
         displayMode: p.display_mode as DisplayMode,
         joinedAt: p.joined_at as string,
+        partnerKind: partnerKinds.get(p.user_id as string) ?? null,
       };
     }),
   );
