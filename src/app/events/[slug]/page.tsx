@@ -18,6 +18,7 @@ import {
   formatDateRange,
   formatMoney,
   priceFor,
+  earlyBirdBanner,
 } from "@/lib/events/utils";
 
 export const revalidate = 60;
@@ -164,13 +165,25 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
         {/* Right: join */}
         <aside className="lg:sticky lg:top-28 space-y-4">
           <div className="flex items-end gap-3 px-1">
-            <p className="text-3xl font-black">{formatMoney(nonClient, event.currency)}</p>
+            <p className="text-3xl font-black">
+              {Number(event.price_non_client) > nonClient && (
+                <span className="text-lg text-white/35 line-through font-semibold mr-2">
+                  {formatMoney(Number(event.price_non_client), event.currency)}
+                </span>
+              )}
+              {formatMoney(nonClient, event.currency)}
+            </p>
             {nonClient > 0 && client < nonClient && (
               <p className="text-sm text-[#D4AF37] font-semibold mb-1">
                 Clients {client === 0 ? "join free" : `pay ${formatMoney(client, event.currency)}`}
               </p>
             )}
           </div>
+          {earlyBirdBanner(event) && (
+            <p className="px-4 py-2.5 rounded-xl bg-[#E10600]/10 border border-[#E10600]/30 text-[#ff4d45] text-sm font-bold">
+              🔥 {earlyBirdBanner(event)}
+            </p>
+          )}
           <Suspense fallback={<div className="h-64 rounded-3xl bg-[#0a0a0a] border border-white/6" />}>
               <JoinEventPanel event={event} />
             </Suspense>

@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import type { EventParticipant, NeoEvent, TransformationGoal } from "@/lib/events/types";
 import GoalFields from "./GoalFields";
 import ReferralCodeField, { type AppliedCode } from "./ReferralCodeField";
-import { eventPhase, formatMoney, priceFor, priceWithCode } from "@/lib/events/utils";
+import { eventPhase, formatMoney, priceWithCode } from "@/lib/events/utils";
 
 type Mode = "signup" | "login";
 
@@ -215,16 +215,22 @@ export default function JoinEventPanel({ event }: { event: NeoEvent }) {
 
   /* ── Logged in, not joined ── */
   const codePct = applied && !applied.codeNotNeeded ? applied.percent : null;
-  const myPrice = priceWithCode(event, isClient, codePct).price;
+  const priced = priceWithCode(event, isClient, codePct);
+  const myPrice = priced.price;
+  const fullPrice = Number(event.price_non_client) || 0;
+  const appliedLabel = [
+    priced.earlyBird > 0 ? "early-bird" : "",
+    priced.source === "code" ? "referral code" : priced.source === "client" ? "client perk" : "",
+  ].filter(Boolean).join(" + ");
   if (userId) {
     return shell(
       <form onSubmit={joinSubmit}>
         <p className="section-label mb-2">{isClient ? "Client price" : "Your price"}</p>
         <p className="text-4xl font-black">{formatMoney(myPrice, event.currency)}</p>
-        {priceFor(event, false) > myPrice && (
+        {fullPrice > myPrice && (
           <p className="text-sm text-white/40 mt-1">
-            <span className="line-through">{formatMoney(priceFor(event, false), event.currency)}</span>
-            {" · "}{codePct ? "referral code applied" : "client perk applied"}
+            <span className="line-through">{formatMoney(fullPrice, event.currency)}</span>
+            {" · "}{appliedLabel} applied
           </p>
         )}
         {codeField}

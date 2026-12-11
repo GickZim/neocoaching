@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import { Flame } from "lucide-react";
 import { BADGES, BADGE_MAP } from "@/lib/events/badges";
-import type { BadgeCode, LeaderboardEntry, ParticipantStats } from "@/lib/events/types";
+import type { BadgeCode, LeaderboardEntry, ParticipantStats, PartnerKind } from "@/lib/events/types";
+import PartnerPill, { partnerRowClass } from "./PartnerPill";
 
 /* ─── Progress ring: "Day 9 of 21" ─────────────────────────────────────────── */
 export function ProgressRing({ day, total, label }: { day: number; total: number; label?: string }) {
@@ -127,7 +128,11 @@ function Avatar({ initials, size = 40, ring }: { initials: string; size?: number
 }
 
 /* ─── Podium (top 3) ───────────────────────────────────────────────────────── */
-export function Podium({ entries }: { entries: { name: string; initials: string; points: number }[] }) {
+export function Podium({
+  entries,
+}: {
+  entries: { name: string; initials: string; points: number; partnerKind?: PartnerKind | null }[];
+}) {
   if (!entries.length) {
     return <p className="text-white/35 text-sm text-center py-6">No points on the board yet — be the first! 🔥</p>;
   }
@@ -151,6 +156,7 @@ export function Podium({ entries }: { entries: { name: string; initials: string;
             <span className="text-2xl mb-1">{meta[i].medal}</span>
             <Avatar initials={e.initials} size={i === 1 ? 56 : 46} ring={meta[i].ring} />
             <p className="text-xs font-bold text-white mt-2 truncate max-w-full">{e.name}</p>
+            {e.partnerKind && <div className="mt-1"><PartnerPill kind={e.partnerKind} /></div>}
             <p className="text-[11px] text-[#D4AF37] font-bold">{e.points} pts</p>
             <div className={`w-full ${meta[i].h} mt-2 rounded-t-xl bg-gradient-to-b from-[#D4AF37]/25 to-transparent border-t border-[#D4AF37]/30`} />
           </motion.div>
@@ -193,7 +199,7 @@ export function LeaderboardTable({ entries }: { entries: LeaderboardEntry[] }) {
           key={e.userId}
           className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border ${
             e.isMe ? "bg-[#D4AF37]/10 border-[#D4AF37]/30" : "bg-white/[0.02] border-white/5"
-          }`}
+          } ${partnerRowClass(e.partnerKind)}`}
         >
           <span className={`w-7 text-center font-black ${e.rank <= 3 ? "text-[#D4AF37]" : "text-white/40"}`}>
             {e.rank}
@@ -201,7 +207,8 @@ export function LeaderboardTable({ entries }: { entries: LeaderboardEntry[] }) {
           <Avatar initials={e.initials} size={32} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-white truncate">
-              {e.name} {e.isMe && <span className="text-[#D4AF37] text-xs">(you)</span>}
+              {e.name} {e.isMe && <span className="text-[#D4AF37] text-xs">(you)</span>}{" "}
+              <PartnerPill kind={e.partnerKind} />
             </p>
             <p className="text-[11px] text-white/35 flex items-center gap-2">
               {e.workouts} workouts

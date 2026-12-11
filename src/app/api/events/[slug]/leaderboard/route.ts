@@ -76,6 +76,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
         currentStreak: r.currentStreak,
         trainedToday: r.trainedToday,
         badges: r.badges,
+        partnerKind: r.partnerKind,
         isMe: r.userId === user.id,
       })),
       participantCount: ranked.length,

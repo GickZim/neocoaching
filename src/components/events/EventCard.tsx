@@ -8,6 +8,7 @@ import {
   formatDateRange,
   formatMoney,
   priceFor,
+  earlyBirdBanner,
 } from "@/lib/events/utils";
 
 const PHASE_STYLE = {
@@ -92,8 +93,16 @@ export default function EventCard({
         <div className="flex items-end justify-between gap-3 mt-auto">
           <div>
             <p className="text-2xl font-black text-white leading-none">
+              {Number(event.price_non_client) > nonClientPrice && (
+                <span className="text-sm text-white/35 line-through font-semibold mr-2">
+                  {formatMoney(Number(event.price_non_client), event.currency)}
+                </span>
+              )}
               {formatMoney(nonClientPrice, event.currency)}
             </p>
+            {earlyBirdBanner(event) && (
+              <p className="text-[11px] text-[#ff4d45] font-bold mt-1.5">🔥 {earlyBirdBanner(event)}</p>
+            )}
             {nonClientPrice > 0 && clientPrice < nonClientPrice && (
               <p className="text-xs text-[#D4AF37] font-semibold mt-1.5">
                 Clients: {formatMoney(clientPrice, event.currency)}

@@ -7,7 +7,7 @@ import { Trophy, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PromoCountdown from "@/components/PromoCountdown";
 import type { NeoEvent } from "@/lib/events/types";
-import { eventPhase, formatMoney, priceFor, todayStr } from "@/lib/events/utils";
+import { earlyBirdBanner, eventPhase, formatMoney, priceFor, todayStr } from "@/lib/events/utils";
 
 const STORAGE_KEY = "neo_event_popup_dismissed";
 const FIRST_DELAY_MS = 6_000; // first appearance after opening the site
@@ -113,6 +113,9 @@ export default function EventAnnouncement() {
           <div className="p-5 pt-3">
             <p className="text-lg font-black leading-tight">{event.title}</p>
             {event.tagline && <p className="text-white/45 text-sm mt-1 line-clamp-2">{event.tagline}</p>}
+            {earlyBirdBanner(event) && (
+              <p className="text-xs font-bold text-[#ff4d45] mt-2">🔥 {earlyBirdBanner(event)}</p>
+            )}
             {phase === "upcoming" && (
               <p className="text-xs text-white/40 mt-3">
                 Starts in{" "}

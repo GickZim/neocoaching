@@ -26,6 +26,9 @@ type FormState = {
   capacity: string;
   price_non_client: string;
   client_discount_percent: string;
+  early_bird_percent: string;
+  early_bird_ends: string;
+  early_bird_label: string;
   currency: string;
   payment_instructions: string;
   prizes: string;
@@ -52,6 +55,9 @@ function toForm(e?: NeoEvent): FormState {
     capacity: e?.capacity ? String(e.capacity) : "",
     price_non_client: e ? String(e.price_non_client) : "0",
     client_discount_percent: e ? String(e.client_discount_percent) : "100",
+    early_bird_percent: e && e.early_bird_percent ? String(e.early_bird_percent) : "",
+    early_bird_ends: e?.early_bird_ends ?? "",
+    early_bird_label: e?.early_bird_label ?? "",
     currency: e?.currency ?? "USD",
     payment_instructions: e?.payment_instructions ?? DEFAULT_PAYMENT,
     prizes: e?.prizes ?? "",
@@ -92,6 +98,8 @@ export default function EventForm({ event }: { event?: NeoEvent }) {
   const preview = {
     price_non_client: Number(f.price_non_client) || 0,
     client_discount_percent: Number(f.client_discount_percent) || 0,
+    early_bird_percent: Number(f.early_bird_percent) || 0,
+    early_bird_ends: f.early_bird_ends || null,
   };
 
   async function save(e: React.FormEvent) {
@@ -103,6 +111,11 @@ export default function EventForm({ event }: { event?: NeoEvent }) {
     const discount = Number(f.client_discount_percent);
     if (Number.isNaN(discount) || discount < 0 || discount > 100)
       return showToast("Client discount must be 0–100.", "error");
+    const earlyBird = f.early_bird_percent === "" ? 0 : Number(f.early_bird_percent);
+    if (!Number.isInteger(earlyBird) || earlyBird < 0 || earlyBird > 100)
+      return showToast("Early-bird discount must be a whole number from 0 to 100.", "error");
+    if (earlyBird > 0 && f.early_bird_ends && f.early_bird_ends > f.end_date)
+      return showToast("Early-bird end date should be before the event ends.", "error");
 
     setSaving(true);
     const payload = {
@@ -118,6 +131,9 @@ export default function EventForm({ event }: { event?: NeoEvent }) {
       capacity: f.capacity ? Number(f.capacity) : null,
       price_non_client: Number(f.price_non_client) || 0,
       client_discount_percent: discount,
+      early_bird_percent: earlyBird,
+      early_bird_ends: earlyBird > 0 && f.early_bird_ends ? f.early_bird_ends : null,
+      early_bird_label: earlyBird > 0 ? f.early_bird_label.trim().slice(0, 40) || null : null,
       currency: f.currency.trim().toUpperCase() || "USD",
       payment_instructions: f.payment_instructions.trim() || null,
       prizes: f.prizes.trim() || null,
@@ -305,6 +321,42 @@ export default function EventForm({ event }: { event?: NeoEvent }) {
               className="field-premium text-sm"
             />
           </Field>
+        </div>
+        <div className="rounded-xl border border-[#D4AF37]/20 bg-[#D4AF37]/[0.03] p-4 space-y-3">
+          <p className="text-sm font-bold text-[#D4AF37]">Early-bird offer <span className="text-white/40 font-normal">— discount for everyone</span></p>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <Field label="Early-bird discount %" hint="Leave empty for no offer">
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={f.early_bird_percent}
+                onChange={(e) => set("early_bird_percent", e.target.value)}
+                placeholder="e.g. 20"
+                className="field-premium text-sm"
+              />
+            </Field>
+            <Field label="Last day of offer" hint="Empty = until you switch it off">
+              <input
+                type="date"
+                value={f.early_bird_ends}
+                onChange={(e) => set("early_bird_ends", e.target.value)}
+                className="field-premium text-sm"
+              />
+            </Field>
+            <Field label="Label" hint='Shown on the page, e.g. "Early bird"'>
+              <input
+                value={f.early_bird_label}
+                onChange={(e) => set("early_bird_label", e.target.value)}
+                placeholder="Early bird"
+                maxLength={40}
+                className="field-premium text-sm"
+              />
+            </Field>
+          </div>
+          <p className="text-xs text-white/40">
+            Order: base price → early-bird discount → then the client discount is taken off the already-discounted price.
+          </p>
         </div>
         <p className="text-sm text-white/60">
           Non-clients pay{" "}
