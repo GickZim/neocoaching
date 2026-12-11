@@ -2,6 +2,8 @@ import { getAuthUser, getProfile, getSupabaseAdmin, isActiveClient, jsonError } 
 import { countSeatsTaken, getEventBySlug } from "@/lib/events/leaderboard";
 import { eventPhase, priceWithCode } from "@/lib/events/utils";
 import { findFreeEntryPartner, findPartnerByCode } from "@/lib/events/referrals";
+import { sendChallengeJoined } from "@/lib/events/automation";
+import { after } from "next/server";
 import { parseGoalInput } from "@/lib/events/transformation";
 
 /**
@@ -100,6 +102,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       console.error("join insert error:", error);
       return jsonError("Could not join the event. Please try again.", 500);
     }
+
+    // Start the Resend welcome-series automation (runs after the response is sent).
+    after(() =>
+      sendChallengeJoined({
+        email: profile?.email ?? user.email,
+        fullName: profile?.full_name,
+        event,
+        status,
+        amountDue,
+      }),
+    );
 
     return Response.json({ success: true, participant });
   } catch (err) {
